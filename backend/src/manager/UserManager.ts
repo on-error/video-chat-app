@@ -54,7 +54,7 @@ export class UserManager {
     });
 
     socket.on('answer', ({ sdp, roomId }: SdpSocket) => {
-      this.roomManager.onAnswer(sdp, roomId, socket.id);
+      this.roomManager.onAnswer(roomId, sdp, socket.id);
     });
 
     socket.on('add-ice-candidates', ({ candidate, roomId, type }) => {

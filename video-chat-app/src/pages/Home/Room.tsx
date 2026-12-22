@@ -43,9 +43,12 @@ const Room = ({ name, localAudioTrack, localVideoTrack }: RoomProps) => {
 
       pc.ontrack = (e) => {
         if (remoteVideoRef.current) {
-          const stream = remoteVideoRef.current.srcObject as MediaStream || new MediaStream();
+          let stream = remoteVideoRef.current.srcObject as MediaStream;
+          if (!stream) {
+            stream = new MediaStream();
+            remoteVideoRef.current.srcObject = stream;
+          }
           stream.addTrack(e.track);
-          remoteVideoRef.current.srcObject = stream;
           remoteVideoRef.current.play().catch(console.error);
         }
       };
@@ -76,9 +79,12 @@ const Room = ({ name, localAudioTrack, localVideoTrack }: RoomProps) => {
 
       pc.ontrack = (e) => {
         if (remoteVideoRef.current) {
-          const stream = remoteVideoRef.current.srcObject as MediaStream || new MediaStream();
+          let stream = remoteVideoRef.current.srcObject as MediaStream;
+          if (!stream) {
+            stream = new MediaStream();
+            remoteVideoRef.current.srcObject = stream;
+          }
           stream.addTrack(e.track);
-          remoteVideoRef.current.srcObject = stream;
           remoteVideoRef.current.play().catch(console.error);
         }
       };
@@ -109,20 +115,21 @@ const Room = ({ name, localAudioTrack, localVideoTrack }: RoomProps) => {
       socket.emit('answer', { roomId, sdp });
     });
 
-    socket.on('answer', async ({ sdp: remoteSdp }) => {
+    socket.on('answer', ({ sdp: remoteSdp }) => {
       setLobby(false);
-      setSendingPc(async (pc) => {
+      setSendingPc((pc) => {
         if (!pc) return pc;
-        await pc.setRemoteDescription(new RTCSessionDescription(remoteSdp));
-        //@ts-ignore
-        if (pc.pendingCandidates) {
+        pc.setRemoteDescription(new RTCSessionDescription(remoteSdp)).then(() => {
           //@ts-ignore
-          for (const candidate of pc.pendingCandidates) {
-            await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(console.error);
+          if (pc.pendingCandidates) {
+            //@ts-ignore
+            for (const candidate of pc.pendingCandidates) {
+              pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(console.error);
+            }
+            //@ts-ignore
+            pc.pendingCandidates = [];
           }
-          //@ts-ignore
-          pc.pendingCandidates = [];
-        }
+        }).catch(console.error);
         return pc;
       });
     });
