@@ -94,16 +94,35 @@ const Room = ({ name, localAudioTrack, localVideoTrack }: RoomProps) => {
       };
 
       await pc.setRemoteDescription(new RTCSessionDescription(remoteSdp));
+      //@ts-ignore
+      if (pc.pendingCandidates) {
+        //@ts-ignore
+        for (const candidate of pc.pendingCandidates) {
+          await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(console.error);
+        }
+        //@ts-ignore
+        pc.pendingCandidates = [];
+      }
       const sdp = await pc.createAnswer();
       await pc.setLocalDescription(sdp);
 
       socket.emit('answer', { roomId, sdp });
     });
 
-    socket.on('answer', ({ sdp: remoteSdp }) => {
+    socket.on('answer', async ({ sdp: remoteSdp }) => {
       setLobby(false);
-      setSendingPc((pc) => {
-        pc?.setRemoteDescription(new RTCSessionDescription(remoteSdp));
+      setSendingPc(async (pc) => {
+        if (!pc) return pc;
+        await pc.setRemoteDescription(new RTCSessionDescription(remoteSdp));
+        //@ts-ignore
+        if (pc.pendingCandidates) {
+          //@ts-ignore
+          for (const candidate of pc.pendingCandidates) {
+            await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(console.error);
+          }
+          //@ts-ignore
+          pc.pendingCandidates = [];
+        }
         return pc;
       });
     });
@@ -115,12 +134,31 @@ const Room = ({ name, localAudioTrack, localVideoTrack }: RoomProps) => {
     socket.on('add-ice-candidate', ({ candidate, type }) => {
       if (type === 'sender') {
         setReceivingPc((pc) => {
-          pc?.addIceCandidate(candidate);
+          if (!pc || !pc.remoteDescription || !pc.remoteDescription.type) {
+            // Buffer candidate if remote description is not set yet
+            if (pc) {
+              //@ts-ignore
+              pc.pendingCandidates = pc.pendingCandidates || [];
+              //@ts-ignore
+              pc.pendingCandidates.push(candidate);
+            }
+          } else {
+            pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(console.error);
+          }
           return pc;
         });
       } else {
         setSendingPc((pc) => {
-          pc?.addIceCandidate(candidate);
+          if (!pc || !pc.remoteDescription || !pc.remoteDescription.type) {
+            if (pc) {
+              //@ts-ignore
+              pc.pendingCandidates = pc.pendingCandidates || [];
+              //@ts-ignore
+              pc.pendingCandidates.push(candidate);
+            }
+          } else {
+            pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(console.error);
+          }
           return pc;
         });
       }
