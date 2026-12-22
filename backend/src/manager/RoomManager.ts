@@ -20,7 +20,6 @@ export class RoomManager {
     this.rooms.set(roomId, { user1, user2 });
 
     user1.socket.emit('send-offer', { roomId });
-    user2.socket.emit('send-offer', { roomId });
   }
 
   generate() {

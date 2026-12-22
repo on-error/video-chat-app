@@ -8,7 +8,7 @@ import express from 'express';
 // const http = require('http');
 
 const app = express();
-const server = http.createServer(http);
+const server = http.createServer(app);
 
 const io = new Server(server, {
   cors: { origin: '*' },

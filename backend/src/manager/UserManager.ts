@@ -63,7 +63,7 @@ export class UserManager {
   }
 
   removeUser(socketId: string) {
-    this.users = this.users.filter((user) => user.socket.id === socketId);
-    this.queue = this.queue.filter((user) => user === socketId);
+    this.users = this.users.filter((user) => user.socket.id !== socketId);
+    this.queue = this.queue.filter((id) => id !== socketId);
   }
 }
