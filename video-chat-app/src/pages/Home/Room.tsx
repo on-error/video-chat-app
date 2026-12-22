@@ -52,7 +52,7 @@ const Room = ({ name, localAudioTrack, localVideoTrack }: RoomProps) => {
 
       pc.onicecandidate = async (e) => {
         if (e.candidate) {
-          socket.emit('add-ice-candidate', {
+          socket.emit('add-ice-candidates', {
             candidate: e.candidate,
             type: 'sender',
             roomId,
@@ -60,11 +60,9 @@ const Room = ({ name, localAudioTrack, localVideoTrack }: RoomProps) => {
         }
       };
 
-      pc.onnegotiationneeded = async () => {
-        const sdp = await pc.createOffer();
-        await pc.setLocalDescription(sdp);
-        socket.emit('offer', { sdp, roomId });
-      };
+      const sdp = await pc.createOffer();
+      await pc.setLocalDescription(sdp);
+      socket.emit('offer', { sdp, roomId });
     });
 
     socket.on('offer', async ({ roomId, sdp: remoteSdp }) => {
@@ -87,7 +85,7 @@ const Room = ({ name, localAudioTrack, localVideoTrack }: RoomProps) => {
 
       pc.onicecandidate = (e) => {
         if (e.candidate) {
-          socket.emit('add-ice-candidate', {
+          socket.emit('add-ice-candidates', {
             candidate: e.candidate,
             type: 'receiver',
             roomId,
@@ -95,7 +93,7 @@ const Room = ({ name, localAudioTrack, localVideoTrack }: RoomProps) => {
         }
       };
 
-      await pc.setRemoteDescription(remoteSdp);
+      await pc.setRemoteDescription(new RTCSessionDescription(remoteSdp));
       const sdp = await pc.createAnswer();
       await pc.setLocalDescription(sdp);
 
@@ -105,7 +103,7 @@ const Room = ({ name, localAudioTrack, localVideoTrack }: RoomProps) => {
     socket.on('answer', ({ sdp: remoteSdp }) => {
       setLobby(false);
       setSendingPc((pc) => {
-        pc?.setRemoteDescription(remoteSdp);
+        pc?.setRemoteDescription(new RTCSessionDescription(remoteSdp));
         return pc;
       });
     });
@@ -129,6 +127,10 @@ const Room = ({ name, localAudioTrack, localVideoTrack }: RoomProps) => {
     });
 
     setSocket(socket);
+
+    return () => {
+      socket.disconnect();
+    };
   }, [name]);
 
   useEffect(() => {
