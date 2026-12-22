@@ -41,6 +41,15 @@ const Room = ({ name, localAudioTrack, localVideoTrack }: RoomProps) => {
         pc.addTrack(localAudioTrack);
       }
 
+      pc.ontrack = (e) => {
+        if (remoteVideoRef.current) {
+          const stream = remoteVideoRef.current.srcObject as MediaStream || new MediaStream();
+          stream.addTrack(e.track);
+          remoteVideoRef.current.srcObject = stream;
+          remoteVideoRef.current.play().catch(console.error);
+        }
+      };
+
       pc.onicecandidate = async (e) => {
         if (e.candidate) {
           socket.emit('add-ice-candidate', {
@@ -53,7 +62,7 @@ const Room = ({ name, localAudioTrack, localVideoTrack }: RoomProps) => {
 
       pc.onnegotiationneeded = async () => {
         const sdp = await pc.createOffer();
-        pc.setLocalDescription(sdp);
+        await pc.setLocalDescription(sdp);
         socket.emit('offer', { sdp, roomId });
       };
     });
@@ -62,79 +71,35 @@ const Room = ({ name, localAudioTrack, localVideoTrack }: RoomProps) => {
       console.log('offer');
       setLobby(false);
       const pc = new RTCPeerConnection();
-      // pc.setRemoteDescription(remoteSdp);
-
-      const stream = new MediaStream();
-      if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = stream;
-      }
-
-      setRemoteMediaStream(stream);
       setReceivingPc(pc);
-      window.pcr = pc;
+      
+      if (localVideoTrack) pc.addTrack(localVideoTrack);
+      if (localAudioTrack) pc.addTrack(localAudioTrack);
 
       pc.ontrack = (e) => {
-        const { type, track } = e;
-        console.log('onTrack', track, type);
-        // if (remoteVideoRef.current) {
-        if (track.kind === 'audio') {
-          console.log('track', track);
-          setRemoteAudioTrack(track);
-          //@ts-expect-error fghgfh
-          remoteVideoRef.current.srcObject?.addTrack(track);
-        } else {
-          setRemoteVideoTrack(track);
-          //@ts-expect-error fghgfh
-          remoteVideoRef.current.srcObject?.addTrack(track);
+        if (remoteVideoRef.current) {
+          const stream = remoteVideoRef.current.srcObject as MediaStream || new MediaStream();
+          stream.addTrack(e.track);
+          remoteVideoRef.current.srcObject = stream;
+          remoteVideoRef.current.play().catch(console.error);
         }
-        remoteVideoRef?.current?.play();
-        // }ß
       };
 
       pc.onicecandidate = (e) => {
-        if (!e.candidate) return;
-        console.log('add-ice-candidate', e.candidate);
-        socket.emit('add-ice-candidate', {
-          candidate: e.candidate,
-          type: 'receiver',
-          roomId,
-        });
+        if (e.candidate) {
+          socket.emit('add-ice-candidate', {
+            candidate: e.candidate,
+            type: 'receiver',
+            roomId,
+          });
+        }
       };
 
       await pc.setRemoteDescription(remoteSdp);
       const sdp = await pc.createAnswer();
       await pc.setLocalDescription(sdp);
 
-      socket.emit('answer', { roomId, sdp: sdp });
-
-      // setTimeout(() => {
-      //   const track1 = pc.getTransceivers()[0].receiver.track;
-      //   const track2 = pc.getTransceivers()[1].receiver.track;
-      //   console.log(track1);
-      //   if (track1.kind === 'video') {
-      //     setRemoteAudioTrack(track2);
-      //     setRemoteVideoTrack(track1);
-      //   } else {
-      //     setRemoteAudioTrack(track1);
-      //     setRemoteVideoTrack(track2);
-      //   }
-      //   //@ts-ignore
-      //   remoteVideoRef.current.srcObject.addTrack(track1);
-      //   //@ts-ignore
-      //   remoteVideoRef.current.srcObject.addTrack(track2);
-      //   //@ts-ignore
-      //   remoteVideoRef.current.play();
-      //   // if (type == 'audio') {
-      //   //     // setRemoteAudioTrack(track);
-      //   //     // @ts-ignore
-      //   //     remoteVideoRef.current.srcObject.addTrack(track)
-      //   // } else {
-      //   //     // setRemoteVideoTrack(track);
-      //   //     // @ts-ignore
-      //   //     remoteVideoRef.current.srcObject.addTrack(track)
-      //   // }
-      //   // //@ts-ignore
-      // }, 5000);
+      socket.emit('answer', { roomId, sdp });
     });
 
     socket.on('answer', ({ sdp: remoteSdp }) => {
@@ -170,19 +135,10 @@ const Room = ({ name, localAudioTrack, localVideoTrack }: RoomProps) => {
     if (localVideoRef.current) {
       if (localVideoTrack) {
         localVideoRef.current.srcObject = new MediaStream([localVideoTrack]);
-        localVideoRef.current.load();
+        localVideoRef.current.play().catch(console.error);
       }
     }
-  }, [localVideoRef]);
-
-  // useEffect(() => {
-  //   if (remoteVideoRef.current) {
-  //     if (remoteVideoTrack) {
-  //       remoteVideoRef.current.srcObject = new MediaStream([remoteVideoTrack]);
-  //       remoteVideoRef.current.play();
-  //     }
-  //   }
-  // }, [remoteVideoTrack]);
+  }, [localVideoTrack]);
 
   return (
     <div>
